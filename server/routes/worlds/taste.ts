@@ -147,8 +147,7 @@ tasteRoutes.get('/profile', authMiddleware, (c) => {
   return c.json(getProfileForWorld(userId, worldId))
 })
 
-// Manual re-distill (fire-and-forget): a distill can take a while — it queues behind any live
-// story generation on the single OpenRouter slot, then runs — so we DON'T hold the HTTP request
+// Manual re-distill (fire-and-forget): a distill can take a while, so we DON'T hold the HTTP request
 // open for it. Holding it open is exactly what made a slow-but-successful rebuild look like a
 // client "error" (socket hang up) even though the server finished and persisted it. Instead we
 // kick it off in the background and let the client poll the profile (its `updatedAt` advances

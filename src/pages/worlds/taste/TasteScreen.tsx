@@ -125,9 +125,8 @@ export default function TasteScreen() {
 
   useTopNavConfig({ mainTitle: t.tasteTitle, backHref: id ? `/worlds/${id}` : '/worlds', bottomSlot: tabs })
 
-  // A distill can take a while (it waits for the single OpenRouter generation slot, then runs),
-  // so the refresh only *triggers* it and returns; we then poll the profile for the result
-  // rather than holding one request open and mistaking its slowness for a failure.
+  // A distill can take a while, so the refresh only *triggers* it and returns; we then poll the
+  // profile for the result rather than holding one request open and mistaking its slowness for a failure.
   async function refresh() {
     if (refreshing) return
     // Snapshot what "done" will look like, so the polling effect can detect completion and

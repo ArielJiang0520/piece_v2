@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRight, ArrowUp, Sparkles } from 'lucide-react'
+import { ArrowRight, ArrowUp, Headphones, Sparkles } from 'lucide-react'
 import { entityLabel, formatEndOfPiece } from '@/config'
 import { useUiText } from '@/i18n'
 import { useLanguageId } from '@/preferences/language'
@@ -34,6 +34,7 @@ interface PieceViewProps {
   // below it so its ticks never sit under the header.
   railTopOffset: number
   onResume?: () => void
+  onListen?: () => void
 }
 
 // The static reader for a saved (or empty) piece: meta header, prose body, and the
@@ -52,6 +53,7 @@ export default function PieceView({
   readingFontSize,
   railTopOffset,
   onResume,
+  onListen,
 }: PieceViewProps) {
   const language = useLanguageId()
   const t = useUiText()
@@ -168,7 +170,7 @@ export default function PieceView({
   return (
     <div ref={wrapperRef} className={wrapperClass}>
       <div>
-        {complete && (pieceMetaLabel || onResume) && (
+        {complete && (pieceMetaLabel || onResume || onListen) && (
           <div className="fade-in-up mb-4 flex items-start justify-between gap-3">
             <div className="min-w-0">
               {pieceMetaLabel && (
@@ -193,15 +195,29 @@ export default function PieceView({
                 </div>
               )}
             </div>
-            {onResume && (
-              <button
-                type="button"
-                className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-rose-line/80 bg-paper/80 px-3 font-serif-zh text-[13px] italic leading-none text-ink-3 transition-opacity active:opacity-70"
-                onClick={onResume}
-              >
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                {t.resume}
-              </button>
+            {(onListen || onResume) && (
+              <div className="flex shrink-0 items-center gap-2">
+                {onListen && (
+                  <button
+                    type="button"
+                    className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-rose-line/80 bg-paper/80 px-3 font-serif-zh text-[13px] italic leading-none text-ink-3 transition-opacity active:opacity-70"
+                    onClick={onListen}
+                  >
+                    <Headphones aria-hidden="true" className="h-3.5 w-3.5" />
+                    {t.listen}
+                  </button>
+                )}
+                {onResume && (
+                  <button
+                    type="button"
+                    className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-rose-line/80 bg-paper/80 px-3 font-serif-zh text-[13px] italic leading-none text-ink-3 transition-opacity active:opacity-70"
+                    onClick={onResume}
+                  >
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                    {t.resume}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         )}

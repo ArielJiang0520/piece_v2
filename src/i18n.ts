@@ -247,6 +247,12 @@ export const UI_TEXT = {
     chatClearTitle: 'Clear this chat?',
     chatClearDescription: 'The whole conversation will be deleted. Your world is not affected.',
     chatFailed: 'Could not get a reply. Please try again.',
+    listen: 'Listen',
+    play: 'Play',
+    voice: 'Voice',
+    female: 'Female',
+    male: 'Male',
+    listenFailed: 'Could not read this part aloud. Tap play to try again.',
   },
   zh: {
     back: '返回',
@@ -492,6 +498,12 @@ export const UI_TEXT = {
     chatClearTitle: '清空这段对话？',
     chatClearDescription: '整段对话都会被删除。你的世界不受影响。',
     chatFailed: '没能得到回复，请再试一次。',
+    listen: '朗读',
+    play: '播放',
+    voice: '声音',
+    female: '女声',
+    male: '男声',
+    listenFailed: '这一段没能读出来，点播放再试一次。',
   },
 } as const
 

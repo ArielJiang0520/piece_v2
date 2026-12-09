@@ -8,7 +8,6 @@
 import { count, desc, eq, and } from 'drizzle-orm'
 import { db, tasteLikes, tasteProfile, worlds } from './db'
 import { currentWorldVersionId } from './route-helpers'
-import { withGenerationSlot } from './generation-lock'
 import { budgeted } from './llm-budget'
 import { TASTE_MODEL_ID } from '../src/preferences/generationModel'
 import { openRouterProvider } from './openrouter-provider'
@@ -17,9 +16,8 @@ import { openRouterProvider } from './openrouter-provider'
 // alongside the piece-gen and chat models, so all three are tuned in one place.
 //
 // Distillation is a background job — the manual refresh no longer waits on it (see the refresh
-// route), so this timeout is a generous backstop, not a UX deadline. Its real purpose is to
-// bound how long one distill can hold the single process-wide generation slot
-// (generation-lock.ts) and keep story generation queued behind it.
+// route), so this timeout is a generous backstop, not a UX deadline: it bounds how long one
+// distill can hang.
 const DISTILL_TIMEOUT_MS = 60_000
 // Re-distill in the background once this many new likes have piled up since the last run.
 const DISTILL_THRESHOLD = 3
@@ -228,11 +226,7 @@ async function runDistillation(userId: number, worldId: number, versionId: numbe
   parts.push(`The passages this reader loved, all from this world:\n\n${lines.join('\n\n')}`)
   const prompt = parts.join('\n\n')
 
-  const profile = await new Promise<string | null>((resolve) => {
-    withGenerationSlot(async () => {
-      resolve(await requestDistillation(prompt, TASTE_MODEL_ID))
-    }).catch(() => resolve(null))
-  })
+  const profile = await requestDistillation(prompt, TASTE_MODEL_ID).catch(() => null)
 
   if (!profile) return null
 

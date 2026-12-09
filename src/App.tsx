@@ -15,6 +15,7 @@ import GenerateScreen from './pages/worlds/generate/GenerateScreen'
 import TasteScreen from './pages/worlds/taste/TasteScreen'
 import WorldChatScreen from './pages/worlds/chat/WorldChatScreen'
 import PromptChatScreen from './pages/worlds/chat/PromptChatScreen'
+import ListenScreen from './pages/worlds/listen/ListenScreen'
 
 function RootLayout() {
   return (
@@ -61,6 +62,7 @@ const router = createBrowserRouter([
           { path: '/worlds/:id/prompt/:promptId', element: <PromptPage /> },
           { path: '/worlds/:id/prompt/:promptId/chat', element: <PromptChatScreen /> },
           { path: '/worlds/:id/prompt/:promptId/generate', element: <GenerateScreen /> },
+          { path: '/worlds/:id/prompt/:promptId/listen/:pieceId', element: <ListenScreen /> },
         ],
       },
     ],

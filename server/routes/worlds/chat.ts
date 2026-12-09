@@ -7,7 +7,7 @@ import { findUserWorld, getModelById, getUserId, paramInt } from '../../route-he
 import { DEFAULT_CHAT_MODEL_ID } from '../../../src/preferences/generationModel'
 import { openRouterProvider } from '../../openrouter-provider'
 import { readServerSentEvents } from '../../../src/utils/sse'
-import { clearGeneration, registerGeneration, withGenerationSlot } from '../../generation-lock'
+import { clearGeneration, registerGeneration } from '../../generation-registry'
 import { budgeted } from '../../llm-budget'
 import { describeStreamError, parseOpenRouterError } from '../../openrouter-errors'
 import { worldBodyWithAdditions } from '../../world-additions'
@@ -280,7 +280,7 @@ const postTurn = (kind: SubjectKind) => async (c: any) => {
     try {
       await stream.writeSSE({ data: JSON.stringify({ type: 'status', status: 'waiting_provider' }) })
 
-      await withGenerationSlot(async () => {
+      await (async () => {
         if (controller.signal.aborted) return
 
         const provider = openRouterProvider(modelOption.preferredProviders)
@@ -380,7 +380,7 @@ const postTurn = (kind: SubjectKind) => async (c: any) => {
             // ignore malformed chunks
           }
         }
-      })
+      })()
     } catch (err) {
       // A run aborted by replacement, or by the client disconnecting, stays silent.
       if (!controller.signal.aborted) {
@@ -419,7 +419,7 @@ const postTurn = (kind: SubjectKind) => async (c: any) => {
 }
 
 // Two threads, one handler set. What differs between them is the subject: what the bot can
-// see, and which rows are its history. Everything else — the single-session slot, the abort by
+// see, and which rows are its history. Everything else — the abort by
 // `userId:worldId`, retry handling, the `done`-after-persist contract, edit/regenerate via
 // replace_from_id — is shared.
 const SUBJECT_PATHS = [

@@ -300,6 +300,11 @@ export default function PromptPage() {
     navigate(`${genBase}?resume=${selectedPieceId}${at}`)
   }
 
+  function handleListen() {
+    if (selectedPieceId === null || !promptId) return
+    navigate(`/worlds/${id}/prompt/${promptId}/listen/${selectedPieceId}`)
+  }
+
   function handleEditFromPrompt(sourcePrompt: ClusterPrompt) {
     if (!id || activeClusterId == null) return
     showPromptTab()
@@ -445,6 +450,7 @@ export default function PromptPage() {
               // which sits at the top of the reading area while a piece is scrolled into view.
               railTopOffset={(showGenerateTabs ? 92 : 48) + 48}
               onResume={complete && body ? handleResume : undefined}
+              onListen={complete && body ? handleListen : undefined}
             />
           </section>
         </>

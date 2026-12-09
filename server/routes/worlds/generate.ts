@@ -5,7 +5,7 @@ import { findUserWorld, findUserWorldId, getModelById, getUserId, paramInt } fro
 import { normalizePromptInput } from '../../prompt-text'
 import { openRouterProvider } from '../../openrouter-provider'
 import { readServerSentEvents } from '../../../src/utils/sse'
-import { abortGeneration, clearGeneration, registerGeneration, withGenerationSlot } from '../../generation-lock'
+import { abortGeneration, clearGeneration, registerGeneration } from '../../generation-registry'
 import { budgeted } from '../../llm-budget'
 import { describeStreamError, parseOpenRouterError } from '../../openrouter-errors'
 import { loadTasteForGeneration } from '../../taste-profile'
@@ -129,8 +129,7 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-// 429 (and transient 502/503) are worth retrying inside the slot — we keep holding the
-// single OpenRouter session so nothing else opens a competing socket while we back off.
+// 429 (and transient 502/503) are worth retrying.
 const RETRYABLE_STATUSES = new Set([429, 502, 503])
 const MAX_GENERATION_ATTEMPTS = 3
 const MAX_RETRY_WAIT_MS = 20_000
@@ -235,8 +234,8 @@ generateRoutes.post('/', authMiddleware, async (c: any) => {
   return streamSSE(c, async (stream) => {
     const key = ownerKey(userId, worldId)
     const controller = new AbortController()
-    // Registering aborts this owner's prior run immediately so the slot queue drains;
-    // the client disconnecting (or hitting /stop) aborts this run the same way.
+    // Registering aborts this owner's prior run (a replacing action like expand never leaves
+    // the old stream writing); the client disconnecting (or hitting /stop) aborts this run too.
     registerGeneration(key, controller)
     const abort = () => controller.abort()
     c.req.raw.signal.addEventListener('abort', abort, { once: true })
@@ -244,9 +243,7 @@ generateRoutes.post('/', authMiddleware, async (c: any) => {
     try {
       await stream.writeSSE({ data: JSON.stringify({ type: 'status', status: 'waiting_provider' }) })
 
-      // The OpenRouter call only opens inside the slot — never more than one at a time,
-      // process-wide. While queued the client keeps showing the waiting state.
-      await withGenerationSlot(async () => {
+      await (async () => {
         if (controller.signal.aborted) return
 
         const provider = openRouterProvider(modelOption.preferredProviders)
@@ -368,7 +365,7 @@ generateRoutes.post('/', authMiddleware, async (c: any) => {
             // ignore malformed chunks
           }
         }
-      })
+      })()
     } catch (err) {
       // A run aborted by replacement, /stop, or client disconnect stays silent.
       if (!controller.signal.aborted) {

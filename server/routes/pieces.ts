@@ -6,6 +6,8 @@ import { getUserId, isValidModelId, paramInt } from '../route-helpers'
 import { parseStructure, serializeStructure } from '../../src/pages/worlds/shared/pieceStructure'
 import { tasteApplies } from '../taste-profile'
 import { parseAdditionIds } from '../world-additions'
+import { parseOpenRouterError } from '../openrouter-errors'
+import { isSpeechVoiceOf } from '../../src/preferences/speechVoice'
 
 const pieceRoutes = new Hono<{ Variables: Variables }>()
 
@@ -112,6 +114,62 @@ pieceRoutes.patch('/:id', authMiddleware, async (c) => {
     .get()
   if (!piece) return c.json({ error: 'Not found' }, 404)
   return c.json(pieceResponse(piece))
+})
+
+// Read one passage of a saved piece aloud: proxies OpenRouter's speech endpoint and streams the
+// mp3 straight back. Nothing is stored — the listen screen asks again each time. The passage must
+// be text from this piece, so the route can't be used as a general speech proxy.
+pieceRoutes.post('/:id/speech', authMiddleware, async (c) => {
+  const userId = getUserId(c)
+  const id = paramInt(c, 'id')
+
+  const apiKey = process.env.OPENROUTER_API_KEY
+  if (!apiKey) return c.json({ error: 'OPENROUTER_API_KEY is not set on the server' }, 500)
+
+  const body = await c.req.json().catch(() => null)
+  const text = typeof body?.text === 'string' ? body.text : ''
+  const model = body?.model
+  const voice = body?.voice
+  if (!text.trim()) return c.json({ error: 'Text required' }, 400)
+  if (!isSpeechVoiceOf(model, voice)) return c.json({ error: 'Invalid model or voice' }, 400)
+
+  const piece = db
+    .select({ body: pieces.body })
+    .from(pieces)
+    .where(and(eq(pieces.id, id), eq(pieces.user_id, userId)))
+    .get()
+  if (!piece) return c.json({ error: 'Not found' }, 404)
+  if (!piece.body.includes(text)) return c.json({ error: 'Text is not from this piece' }, 400)
+
+  // The story's markdown emphasis is shown as italics on screen; the asterisks themselves are
+  // not something to read out.
+  const input = text.replace(/\*+/g, '').trim()
+  if (!input) return c.body(null, 204)
+
+  const response = await fetch('https://openrouter.ai/api/v1/audio/speech', {
+    method: 'POST',
+    signal: c.req.raw.signal,
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      input,
+      voice,
+      response_format: 'mp3',
+    }),
+  })
+
+  if (!response.ok || !response.body) {
+    const info = await parseOpenRouterError(response)
+    console.error('[OpenRouter speech error]', info)
+    return c.json({ error: info.message }, 502)
+  }
+
+  return new Response(response.body, {
+    headers: { 'Content-Type': response.headers.get('content-type') ?? 'audio/mpeg' },
+  })
 })
 
 export default pieceRoutes
